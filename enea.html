@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ENEA — Stock Bodega MP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e17;--surface:#111827;--surface2:#0f1929;
+  --border:#1e2d45;--accent:#2563eb;--accent2:#60a5fa;
+  --text:#f1f5f9;--muted:#64748b;--gold:#f59e0b;
+  --green:#10b981;--red:#ef4444;
+}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(37,99,235,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(37,99,235,0.03) 1px,transparent 1px);
+  background-size:60px 60px;pointer-events:none;z-index:0;
+}
+
+/* NAV */
+.nav{
+  position:sticky;top:0;z-index:100;
+  background:rgba(10,14,23,0.9);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.75rem 2rem;gap:1rem;
+}
+.nav-brand{display:flex;align-items:center;gap:.75rem}
+.nav-logo{
+  width:36px;height:36px;border-radius:8px;
+  background:var(--accent);display:flex;align-items:center;justify-content:center;
+  font-size:.85rem;font-weight:700;color:#fff;letter-spacing:-.02em;
+}
+.nav-title{font-weight:600;font-size:.95rem}
+.nav-sub{font-size:.75rem;color:var(--muted)}
+.nav-actions{display:flex;align-items:center;gap:.75rem}
+.btn-back{
+  text-decoration:none;color:var(--muted);font-size:.8rem;
+  border:1px solid var(--border);border-radius:6px;padding:.3rem .7rem;
+  transition:color .15s,border-color .15s;
+}
+.btn-back:hover{color:var(--text);border-color:var(--accent)}
+.btn-update{
+  background:var(--gold);color:#000;border:none;border-radius:6px;
+  padding:.35rem .8rem;font-size:.78rem;font-weight:600;cursor:pointer;
+  font-family:'Inter',sans-serif;transition:opacity .15s;
+}
+.btn-update:hover{opacity:.85}
+#fi{display:none}
+.last-update{font-size:.72rem;color:var(--muted)}
+
+/* MAIN */
+main{max-width:1400px;margin:0 auto;padding:2rem;position:relative;z-index:1}
+
+/* HEADER BANNER */
+.page-header{
+  background:linear-gradient(135deg,rgba(37,99,235,0.15) 0%,rgba(37,99,235,0.03) 100%);
+  border:1px solid rgba(37,99,235,0.25);border-radius:16px;
+  padding:2rem 2.5rem;margin-bottom:2rem;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;
+}
+.ph-left h1{font-family:'DM Serif Display',serif;font-size:2.2rem;color:#93c5fd;margin-bottom:.25rem}
+.ph-left p{font-size:.85rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.ph-badge{
+  background:rgba(37,99,235,0.2);border:1px solid rgba(37,99,235,0.35);
+  border-radius:100px;padding:.4rem 1rem;font-size:.78rem;
+  color:#93c5fd;font-weight:500;white-space:nowrap;
+}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:2rem}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:1.25rem 1.5rem;position:relative;overflow:hidden;
+}
+.kpi::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--accent),transparent);
+}
+.kpi-label{font-size:.73rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.5rem}
+.kpi-value{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent2);line-height:1;white-space:nowrap}
+.kpi-sub{font-size:.72rem;color:var(--muted);margin-top:.3rem}
+
+/* CHARTS ROW */
+.charts-row{display:grid;grid-template-columns:1.1fr 1fr;gap:1.25rem;margin-bottom:2rem}
+.chart-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem;
+}
+.chart-title{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--muted);margin-bottom:1rem}
+.chart-wrap{position:relative;height:260px}
+
+/* FULL WIDTH CHART */
+.chart-full{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:1.25rem;margin-bottom:2rem;
+}
+.chart-full .chart-wrap{height:220px}
+
+/* TABLE */
+.table-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:1.25rem;margin-bottom:2rem;
+}
+.table-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1rem;flex-wrap:wrap;gap:.75rem;
+}
+.table-title{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.search-box{
+  background:var(--surface2);border:1px solid var(--border);border-radius:7px;
+  padding:.35rem .75rem;color:var(--text);font-family:'Inter',sans-serif;
+  font-size:.8rem;outline:none;width:240px;
+  transition:border-color .15s;
+}
+.search-box:focus{border-color:var(--accent)}
+.search-box::placeholder{color:var(--muted)}
+
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+thead th{
+  text-align:left;padding:.6rem .8rem;
+  font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;
+  border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;
+  user-select:none;
+}
+thead th:hover{color:var(--text)}
+tbody tr{border-bottom:1px solid rgba(30,45,69,0.5);transition:background .1s}
+tbody tr:hover{background:rgba(37,99,235,0.06)}
+tbody td{padding:.55rem .8rem;vertical-align:middle;font-variant-numeric:tabular-nums}
+.td-desc{max-width:320px;font-weight:500}
+.td-num{text-align:right;color:var(--muted)}
+.td-val{text-align:right;color:var(--accent2);font-weight:600}
+.td-art{color:var(--muted);font-size:.7rem}
+
+/* PAGINATION */
+.pagination{display:flex;align-items:center;justify-content:space-between;margin-top:1rem;flex-wrap:wrap;gap:.5rem}
+.pag-info{font-size:.75rem;color:var(--muted)}
+.pag-btns{display:flex;gap:.4rem}
+.pag-btn{
+  background:var(--surface2);border:1px solid var(--border);color:var(--muted);
+  border-radius:6px;padding:.3rem .65rem;font-size:.75rem;cursor:pointer;
+  font-family:'Inter',sans-serif;transition:color .15s,border-color .15s;
+}
+.pag-btn:hover,.pag-btn.active{color:var(--text);border-color:var(--accent);background:rgba(37,99,235,0.12)}
+.pag-btn:disabled{opacity:.3;cursor:default}
+
+/* VALUE BAR */
+.val-bar-wrap{width:80px;height:5px;background:rgba(255,255,255,.06);border-radius:3px;display:inline-block;vertical-align:middle;margin-left:.4rem}
+.val-bar-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+
+@media(max-width:900px){
+  .charts-row{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:580px){
+  .kpi-grid{grid-template-columns:1fr}
+  main{padding:1rem}
+  .nav{padding:.6rem 1rem}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-logo">EN</div>
+    <div>
+      <div class="nav-title">ENEA — Stock Bodega MP</div>
+      <div class="nav-sub" id="nav-sub">E1-BMP Enea · Materias Primas</div>
+    </div>
+  </div>
+  <div class="nav-actions">
+    <div class="last-update" id="last-update">Datos originales</div>
+    <button class="btn-update" onclick="document.getElementById('fi').click()">📂 Actualizar</button>
+    <button class="btn-update" onclick="descargarActualizado()" title="Genera enea.html con los datos actuales embebidos, para subirlo a GitHub">💾 Descargar actualizado</button>
+    <input type="file" id="fi" accept=".xlsx,.xls">
+    <a class="btn-back" href="index.html">← Inicio</a>
+  </div>
+</nav>
+
+<main>
+
+  <div class="page-header">
+    <div class="ph-left">
+      <h1>Planta ENEA</h1>
+      <p>Bodega de Materias Primas · E1-BMP</p>
+    </div>
+    <div class="ph-badge" id="ph-badge">🟢 Stock activo</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Valorizado Total</div>
+      <div class="kpi-value" id="kv-val">$398.856.410</div>
+      <div class="kpi-sub">CLP · Precio promedio ponderado</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ítems en Stock</div>
+      <div class="kpi-value" id="kv-items">257</div>
+      <div class="kpi-sub">Artículos con existencia &gt; 0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Unidades / Kg Totales</div>
+      <div class="kpi-value" id="kv-stock">1.903.302 unid/kg</div>
+      <div class="kpi-sub">Suma total en stock físico</div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-title">Top 10 ítems por valorizado</div>
+      <div class="chart-wrap"><canvas id="chartTop10"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Valorizado por categoría</div>
+      <div class="chart-wrap"><canvas id="chartCat"></canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-full">
+    <div class="chart-title">Distribución de stock por categoría (unidades)</div>
+    <div class="chart-wrap"><canvas id="chartStockCat"></canvas></div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-header">
+      <div class="table-title">Detalle de Inventario</div>
+      <input class="search-box" id="search" type="text" placeholder="Buscar artículo…">
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('art')">N° Art ↕</th>
+            <th onclick="sortTable('desc')">Descripción ↕</th>
+            <th onclick="sortTable('stock')" style="text-align:right">En Stock ↕</th>
+            <th onclick="sortTable('precio')" style="text-align:right">Precio Prom. ↕</th>
+            <th onclick="sortTable('val')" style="text-align:right">Valorizado ↕</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <div class="pag-info" id="pag-info"></div>
+      <div class="pag-btns" id="pag-btns"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const EMBEDDED = [{"Número de artículo":405682,"Descripción del artículo":"ALMENDRAS FILETEADAS TOSTADAS ALTO LA CRUZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":100,"Precio promedio":11477.55,"Valorizado":1147755},{"Número de artículo":405418,"Descripción del artículo":"AZUCAR FLOR 5KG MEL ALIMENTOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":470,"Precio promedio":1440,"Valorizado":676800},{"Número de artículo":104006,"Descripción del artículo":"AZUCAR GRANULADA EGC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1043,"Precio promedio":900,"Valorizado":938700},{"Número de artículo":404316,"Descripción del artículo":"BASE DE TARTALETA SOFT BLANCA PAVESI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":156,"Precio promedio":1690,"Valorizado":263640},{"Número de artículo":405445,"Descripción del artículo":"BASE TORTA 15PP ALTA COEXPAN","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":37000,"Precio promedio":88.92,"Valorizado":3290040},{"Número de artículo":107302,"Descripción del artículo":"BELCOLADE AMARGO 55% PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":135,"Precio promedio":12960,"Valorizado":1749600},{"Número de artículo":405959,"Descripción del artículo":"ALMENDRAS FILETEADAS TOSTADAS CAMPOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":100,"Precio promedio":13990,"Valorizado":1399000},{"Número de artículo":403338,"Descripción del artículo":"BLISTER 7189 1 PASTEL DEANDES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4800,"Precio promedio":53.39,"Valorizado":256272},{"Número de artículo":400104,"Descripción del artículo":"BOLSA DISCO HOJA 35X35 CM x35 MICRAS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":300,"Precio promedio":28.69,"Valorizado":8607},{"Número de artículo":405645,"Descripción del artículo":"BIZCOCHO # 20 BLANCO C/AMAPOLAS PAVESI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":600,"Precio promedio":2624,"Valorizado":1574400},{"Número de artículo":400216,"Descripción del artículo":"BIZCOCHO CARROT CAKE PAVESI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":600,"Precio promedio":4490,"Valorizado":2694000},{"Número de artículo":400205,"Descripción del artículo":"BOLSA PEBD 40x42 CM x35 MICRAS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":39.39,"Valorizado":78780},{"Número de artículo":107120,"Descripción del artículo":"BRILLO FRIO RTU PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":904.5,"Precio promedio":1830,"Valorizado":1655235},{"Número de artículo":101002,"Descripción del artículo":"CACAO AMARGO PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":225,"Precio promedio":12002.94,"Valorizado":2700661.5},{"Número de artículo":402263,"Descripción del artículo":"BOLSA PREPICADA BANDEJA  100*90 COLOR AZUL ASTRA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":112,"Precio promedio":2478.74,"Valorizado":277618.88},{"Número de artículo":400203,"Descripción del artículo":"BOLSA PREPICADA BANDEJA (22+60+22)104x90","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":584.3,"Precio promedio":2750,"Valorizado":1606825},{"Número de artículo":107366,"Descripción del artículo":"CAJA MADRE DE PLANCHAS (PL) SYCOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1030,"Precio promedio":722,"Valorizado":743660},{"Número de artículo":405794,"Descripción del artículo":"CAJA PASTELES 600X325X120 FULL CARTON","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4575,"Precio promedio":600,"Valorizado":2745000},{"Número de artículo":170184,"Descripción del artículo":"CAFÉ POLVO EGC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":114,"Precio promedio":22360,"Valorizado":2549040},{"Número de artículo":107365,"Descripción del artículo":"CAJA PRODUCTO SECO (PS) SYCOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1392,"Precio promedio":493,"Valorizado":686256},{"Número de artículo":107361,"Descripción del artículo":"CAJA  PTG AZUL 15PP ALTA SYCOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5199,"Precio promedio":585,"Valorizado":3041415},{"Número de artículo":405816,"Descripción del artículo":"CAJA PTG 15PP JUMBO CONGELADO FULL CARTON","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":14,"Precio promedio":693,"Valorizado":9702},{"Número de artículo":107362,"Descripción del artículo":"CAJA PTG 15PP JUMBO SYCOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1434,"Precio promedio":585,"Valorizado":838890},{"Número de artículo":107367,"Descripción del artículo":"CAJA DE ENCOMIENDA (EN) SYCOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2200,"Precio promedio":890.95,"Valorizado":1960090},{"Número de artículo":107363,"Descripción del artículo":"CAJA PTG 15PP SISA SYCOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1076,"Precio promedio":619,"Valorizado":666044},{"Número de artículo":405696,"Descripción del artículo":"CAJA PASTELES 600X325X120 ASTRA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":825,"Precio promedio":600,"Valorizado":495000},{"Número de artículo":403219,"Descripción del artículo":"CAPSULA OVALADA N° 10 ARRIAZA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":38000,"Precio promedio":9.98,"Valorizado":379240},{"Número de artículo":405749,"Descripción del artículo":"CARAVELLA RELL FRÍO-CALIENTE AVELLANA 13 KG MASTER MARTINI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1157,"Precio promedio":6000,"Valorizado":6942000},{"Número de artículo":107312,"Descripción del artículo":"CEREZAS AL JUGO CAMPOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":432,"Precio promedio":6990,"Valorizado":3019680},{"Número de artículo":405373,"Descripción del artículo":"CINTA BICOLOR BNEGRO #500","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":453,"Precio promedio":14167.99,"Valorizado":6418099.47},{"Número de artículo":405503,"Descripción del artículo":"CAJA PASTELES ASTRA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":362,"Precio promedio":407,"Valorizado":147334},{"Número de artículo":402255,"Descripción del artículo":"CINTA DE EMBALAJE 72x100 SOLUTION","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1312,"Precio promedio":1290,"Valorizado":1692480},{"Número de artículo":405913,"Descripción del artículo":"CARAVELLA GRAN PISTACCHIO 5 KG","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":95,"Precio promedio":11900,"Valorizado":1130500},{"Número de artículo":404309,"Descripción del artículo":"CINTA NEGRA GC ZUKKER","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":752,"Precio promedio":8885,"Valorizado":6681520},{"Número de artículo":107249,"Descripción del artículo":"COBERTURA CHOCOLATES MONEDAS PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":143,"Precio promedio":3750,"Valorizado":536250},{"Número de artículo":107134,"Descripción del artículo":"COCO RALLADO ALTO LA CRUZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":290,"Precio promedio":3219.86,"Valorizado":933759.4},{"Número de artículo":405748,"Descripción del artículo":"CHOCOLATE BLANCO SICAO MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":100,"Precio promedio":12793.15,"Valorizado":1279315},{"Número de artículo":403355,"Descripción del artículo":"COGÑAC TRES PALOS DE 1LT","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":18.2,"Precio promedio":1971.98,"Valorizado":35890.036},{"Número de artículo":107320,"Descripción del artículo":"COLDFIL PIE DE LIMÓN","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":230,"Precio promedio":3122,"Valorizado":718060},{"Número de artículo":107323,"Descripción del artículo":"COMBO 88 ALTA 12 PP LISA MOLDES PAC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":12540,"Precio promedio":255.44,"Valorizado":3203217.6},{"Número de artículo":107300,"Descripción del artículo":"COMBO 88 ALTA 12 PP MOLDES PAC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6020,"Precio promedio":229.58,"Valorizado":1382071.6},{"Número de artículo":393400,"Descripción del artículo":"COVER PASTELERÍA U2 SEMIAMARGO GOTA PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":84,"Precio promedio":3770,"Valorizado":316680},{"Número de artículo":405559,"Descripción del artículo":"CREAM CHEESE BALDE MILKAUT SANTA ROSA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":745.2,"Precio promedio":6553.93,"Valorizado":4883988.636},{"Número de artículo":107342,"Descripción del artículo":"CREMA CHANTYPACK PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":637,"Precio promedio":2391,"Valorizado":1523067},{"Número de artículo":107237,"Descripción del artículo":"CREMA CHOCOLATE RICHS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":696,"Precio promedio":4102.99,"Valorizado":2855681.04},{"Número de artículo":107104,"Descripción del artículo":"CREMA LACTEA DIWATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5717,"Precio promedio":3447,"Valorizado":19706499},{"Número de artículo":107142,"Descripción del artículo":"CREMA LACTEA SOPROLE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1712,"Precio promedio":3280.31,"Valorizado":5615890.72},{"Número de artículo":405943,"Descripción del artículo":"CREMA PASTELERA CREMYVIT S/A PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":662,"Precio promedio":4770.07,"Valorizado":3157786.34},{"Número de artículo":107098,"Descripción del artículo":"CREMA PASTELERA ESPECIAL PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":3200,"Valorizado":6400000},{"Número de artículo":107242,"Descripción del artículo":"CREMA RELLENO SABOR NARANJA ESP. QUINTA SC 1X5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2750,"Precio promedio":4483.99,"Valorizado":12330972.5},{"Número de artículo":405673,"Descripción del artículo":"CREMA VEGETAL AMBIANTE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":375,"Precio promedio":3512,"Valorizado":1317000},{"Número de artículo":405942,"Descripción del artículo":"CREMA VEGETAL FESTIPAK PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":366,"Precio promedio":4074,"Valorizado":1491084},{"Número de artículo":103612,"Descripción del artículo":"CREMA VEGETAL MASTER MARTINI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5799,"Precio promedio":2412.65,"Valorizado":13990957.35},{"Número de artículo":107209,"Descripción del artículo":"CREMA WHIP TOPPIN RICH","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3780,"Precio promedio":2402,"Valorizado":9079560},{"Número de artículo":170183,"Descripción del artículo":"CREMA AMBIANTE NATA PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":732,"Precio promedio":3376,"Valorizado":2471232},{"Número de artículo":107105,"Descripción del artículo":"CREMFIL PIE DE LIMON PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":877.5,"Precio promedio":1915,"Valorizado":1680412.5},{"Número de artículo":107317,"Descripción del artículo":"CRUMBLE FRAMBUESA CONGELADA ALTA FRUTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":670,"Precio promedio":4202.5,"Valorizado":2815675},{"Número de artículo":403225,"Descripción del artículo":"CUPULA 170B DEANDES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2760,"Precio promedio":256,"Valorizado":706560},{"Número de artículo":107345,"Descripción del artículo":"CUPULA 170BX DEANDES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":720,"Precio promedio":199.86,"Valorizado":143899.2},{"Número de artículo":403212,"Descripción del artículo":"CUPULA BRAZO REINA MONSALVE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1970,"Precio promedio":210,"Valorizado":413700},{"Número de artículo":404314,"Descripción del artículo":"CUPULA MEDIA TORTA FOOD PACK","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3100,"Precio promedio":235.8,"Valorizado":730980},{"Número de artículo":107339,"Descripción del artículo":"CUPULA TARTA 1025-3 MOLDES PAC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4550,"Precio promedio":279.99,"Valorizado":1273954.5},{"Número de artículo":405444,"Descripción del artículo":"CUPULA TORTA 15 PP ALTA COEXPAN","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":36100,"Precio promedio":239.4,"Valorizado":8642340},{"Número de artículo":405278,"Descripción del artículo":"CUPULA TORTA 15PP (98-45) MOLDESPAC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4480,"Precio promedio":269,"Valorizado":1205120},{"Número de artículo":107344,"Descripción del artículo":"CUPULA TORTA ALTA  15PP (98-5) MOLDESPAC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":8960,"Precio promedio":277.61,"Valorizado":2487385.6},{"Número de artículo":405803,"Descripción del artículo":"CUPULA TORTA ALTA  15PP 98-5 LISA MOLDESPAC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":14910,"Precio promedio":283,"Valorizado":4219530},{"Número de artículo":107127,"Descripción del artículo":"DECORCREM BLANCO 4k PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":496,"Precio promedio":6270,"Valorizado":3109920},{"Número de artículo":107108,"Descripción del artículo":"DECORCREM NEGRO PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":949.5,"Precio promedio":4200,"Valorizado":3987900},{"Número de artículo":405740,"Descripción del artículo":"DISCO CARTON BLANCO 19 CM PRAGGA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":232600,"Precio promedio":24.9,"Valorizado":5791740},{"Número de artículo":107303,"Descripción del artículo":"CURLS CHOCOLATE PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":156,"Precio promedio":22068.13,"Valorizado":3442628.28},{"Número de artículo":362073,"Descripción del artículo":"DISCO DE HOJA 15 PP 1X30","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1440,"Precio promedio":228.06,"Valorizado":328406.4},{"Número de artículo":405587,"Descripción del artículo":"DISCO DE PAPEL KRAFT 100GR 21CM PAPELERA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":100000,"Precio promedio":11,"Valorizado":1100000},{"Número de artículo":107210,"Descripción del artículo":"DISCO MERENGUE PAVESI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":22680,"Precio promedio":802.66,"Valorizado":18204328.8},{"Número de artículo":405831,"Descripción del artículo":"DISCO MICROCORRUGADO EMPLACADO 15,5 CM DIÁMETRO FULLA CARTON","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":42434,"Precio promedio":49,"Valorizado":2079266},{"Número de artículo":353009,"Descripción del artículo":"DISCO PANQUEQUE VAINILLA 19 CM. SEMI ELABORADO UND","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":66456,"Precio promedio":150.23,"Valorizado":9983684.88},{"Número de artículo":107247,"Descripción del artículo":"DULCE DE LECHE MASTER MARTINI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1850,"Precio promedio":3090,"Valorizado":5716500},{"Número de artículo":107294,"Descripción del artículo":"DULCE DE RELLENO DIWATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1254,"Precio promedio":1709.97,"Valorizado":2144302.38},{"Número de artículo":107401,"Descripción del artículo":"DURAZNO EN SLICE LAS PERDICES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1132.2,"Precio promedio":2570.11,"Valorizado":2909878.542},{"Número de artículo":405652,"Descripción del artículo":"ESENCIA DE VAINILLA TRAVERSO EGC","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":16,"Precio promedio":2055.75,"Valorizado":32892},{"Número de artículo":405795,"Descripción del artículo":"DISCO MICROCORRUGADO EMPLACADO 19 CM DIÁMETRO FULL CARTON","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":16800,"Precio promedio":68.02,"Valorizado":1142736},{"Número de artículo":405853,"Descripción del artículo":"ETIQ. CIRCULAR 90cm BOPP IMPR. PIE DE LIMÓN SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":23.69,"Valorizado":71070},{"Número de artículo":405852,"Descripción del artículo":"ETIQ. CIRCULAR 90cm BOPP IMPR. TORTA PURPLE VELVET ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":40.42,"Valorizado":161680},{"Número de artículo":107313,"Descripción del artículo":"DURAZNO EN CUBOS CAMPOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":491,"Precio promedio":3332,"Valorizado":1636012},{"Número de artículo":405358,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. JUMBO TARTA FRUTA MIXTA SURTIDA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":16.48,"Valorizado":98880},{"Número de artículo":107124,"Descripción del artículo":"DURAZNO EN MITADES ALTO LA CRUZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":466.2,"Precio promedio":2694.44,"Valorizado":1256147.928},{"Número de artículo":405453,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TARTA MANJAR NUEZ ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":17.7,"Valorizado":70800},{"Número de artículo":405785,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TARTA PISTACHO ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":20.7,"Valorizado":82800},{"Número de artículo":405752,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA BROWNIE ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":7000,"Precio promedio":22.7,"Valorizado":158900},{"Número de artículo":405687,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA CARROT CAKE ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":39.5,"Valorizado":197500},{"Número de artículo":405787,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA HOJA FRAMBUESA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":19.9,"Valorizado":99500},{"Número de artículo":405688,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA IGNACIA ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":41.86,"Valorizado":251160},{"Número de artículo":405753,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA MOUSSE CHOCOLATE BLANCO ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":7000,"Precio promedio":22.7,"Valorizado":158900},{"Número de artículo":405686,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA RED VELVET ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":41.07,"Valorizado":164280},{"Número de artículo":405907,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA TRES LECHES FRAMBUESA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":22.7,"Valorizado":90800},{"Número de artículo":405944,"Descripción del artículo":"ETIQ. CIRCULAR 90mm OPP. TARTA SELVA NEGRA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":19.34,"Valorizado":96700},{"Número de artículo":405945,"Descripción del artículo":"ETIQ. CIRCULAR 90mm OPP. TORTA ARÁNDANOS SIN AZÚCAR JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":19.34,"Valorizado":77360},{"Número de artículo":405946,"Descripción del artículo":"ETIQ. CIRCULAR 90mm OPP. TORTA GUINDA SIN AZÚCAR JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":19.34,"Valorizado":77360},{"Número de artículo":405301,"Descripción del artículo":"ETIQ. CIRCULAR 9cm IMPR. PIE DE FRAMBUESA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":17.17,"Valorizado":51510},{"Número de artículo":405300,"Descripción del artículo":"ETIQ. CIRCULAR 9cm IMPR. PIE DE LIMÓN ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":15.49,"Valorizado":61960},{"Número de artículo":405302,"Descripción del artículo":"ETIQ. CIRCULAR 9cm IMPR. PIE DE MARACUYÁ ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":17.17,"Valorizado":103020},{"Número de artículo":405954,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. OPP TORTA SAN JORGE MARACUYÁ ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":39.5,"Valorizado":197500},{"Número de artículo":405129,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA HOJA PASTELERA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":16.7,"Valorizado":83500},{"Número de artículo":405754,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA SAN JORGE AVELLANA ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":13000,"Precio promedio":39.93,"Valorizado":519090},{"Número de artículo":405207,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA SAN JORGE CHOCOLATE ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":9000,"Precio promedio":24.61,"Valorizado":221490},{"Número de artículo":405847,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA SAN JORGE CHOCOLATE ARTESANAL JUMBO SOLUCORP","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":36000,"Precio promedio":21,"Valorizado":756000},{"Número de artículo":405846,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA SAN JORGE GUINDA ARTESANAL JUMBO SOLUCORP","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":13000,"Precio promedio":21,"Valorizado":273000},{"Número de artículo":405205,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA SAN JORGE LÚCUMA ARTESANAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1000,"Precio promedio":24.52,"Valorizado":24520},{"Número de artículo":405817,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. SANTA PASTELERÍA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":30000,"Precio promedio":27.3,"Valorizado":819000},{"Número de artículo":405127,"Descripción del artículo":"ETIQ.CIRCULAR 9cm TORTA PANQUEQUE NARANJA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":10000,"Precio promedio":19.34,"Valorizado":193400},{"Número de artículo":404731,"Descripción del artículo":"ETIQUETA  4,2X6cm IMPR.PASTEL 5 COLOR + BARNIZ UV","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":33500,"Precio promedio":5,"Valorizado":167500},{"Número de artículo":405353,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA CUSINE & CO JUMBO COOKIES AND CREAM","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":12000,"Precio promedio":20.9,"Valorizado":250800},{"Número de artículo":405046,"Descripción del artículo":"ETIQUETA 100x120 COLOR VERDE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":22,"Valorizado":44000},{"Número de artículo":405698,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA LEMON CAKE ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":26,"Valorizado":78000},{"Número de artículo":405449,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA MERENGUE MANZANA FRAMBUESA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":14000,"Precio promedio":22.7,"Valorizado":317800},{"Número de artículo":405448,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. TORTA MERENGUE NOUGAT ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":21.95,"Valorizado":43900},{"Número de artículo":405535,"Descripción del artículo":"ETIQ. CIRCULAR 9cm IMPR. TORTA CALUGA NUEZ JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":11000,"Precio promedio":26,"Valorizado":286000},{"Número de artículo":405712,"Descripción del artículo":"ETIQ. CIRCULAR 90cm IMPR. OPP TORTA MIL HOJAS MANJAR ARTESANAL WALMART","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6100,"Precio promedio":22.7,"Valorizado":138470},{"Número de artículo":405223,"Descripción del artículo":"ETIQ.CIRCULAR 9cm IMPR. TORTA MERENGUE LUCUMA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1000,"Precio promedio":36,"Valorizado":36000},{"Número de artículo":405049,"Descripción del artículo":"ETIQUETA AUTOADHESIVA 22X32 POLIPROPILENO (OPP)","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":220000,"Precio promedio":1.54,"Valorizado":338800},{"Número de artículo":404719,"Descripción del artículo":"ETIQUETA BLANCA 100x120 SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":27000,"Precio promedio":15.86,"Valorizado":428220},{"Número de artículo":404718,"Descripción del artículo":"ETIQUETA BLANCA 100x80 SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":27000,"Precio promedio":7.9,"Valorizado":213300},{"Número de artículo":405047,"Descripción del artículo":"ETIQUETA 100x120 COLOR AMARILLO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":22,"Valorizado":66000},{"Número de artículo":405103,"Descripción del artículo":"ETIQUETA BLANCA 200X50 SISA OPP","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":166000,"Precio promedio":15.71,"Valorizado":2607860},{"Número de artículo":404748,"Descripción del artículo":"ETIQUETA BLANCA 40x200 SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":119000,"Precio promedio":13.64,"Valorizado":1623160},{"Número de artículo":405160,"Descripción del artículo":"ETIQUETA 200X50 POLIPROPILENO IMPR. QUINTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20000,"Precio promedio":16.16,"Valorizado":323200},{"Número de artículo":405891,"Descripción del artículo":"ETIQUETA 300X57 TORTA HOJA MANJAR PASTELERA SMU","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20000,"Precio promedio":35,"Valorizado":700000},{"Número de artículo":405461,"Descripción del artículo":"ETIQUETA CIRCULAR 4cm IMPR. PASTEL SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":26500,"Precio promedio":5,"Valorizado":132500},{"Número de artículo":404735,"Descripción del artículo":"ETIQUETA CIRCULAR 9,8cm IMPR. TARTA  5 COL +UV","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":7000,"Precio promedio":17.17,"Valorizado":120190},{"Número de artículo":107227,"Descripción del artículo":"ETIQUETA CIRCULAR 90 IMPRESA TORTA MERENGUE FRAMBUESA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":19.34,"Valorizado":116040},{"Número de artículo":405916,"Descripción del artículo":"ETIQUETA CIRCULAR 90cm IMPR. TORTA SAN JORGE FRAMBUESA SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":22.7,"Valorizado":113500},{"Número de artículo":405798,"Descripción del artículo":"ETIQUETA CIRCULAR 90cm IMPR. TORTA SAN JORGE SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":11000,"Precio promedio":19.34,"Valorizado":212740},{"Número de artículo":404737,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm IMPR. T.CREMA PIÑA 5 COL +UV","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":19.89,"Valorizado":79560},{"Número de artículo":404745,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm IMPR. TORTA YOGURT FRUTILLA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":14.52,"Valorizado":87120},{"Número de artículo":393422,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA CALUGA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":10000,"Precio promedio":22.49,"Valorizado":224900},{"Número de artículo":393421,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA CHOCOLATE REAL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":8000,"Precio promedio":20.59,"Valorizado":164720},{"Número de artículo":405615,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA CHOCOTORTA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":10000,"Precio promedio":22.7,"Valorizado":227000},{"Número de artículo":405553,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA CREMA CHOCOLATE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":27000,"Precio promedio":24.15,"Valorizado":652050},{"Número de artículo":405552,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA GALLETA FRAMBUESA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":9000,"Precio promedio":22.7,"Valorizado":204300},{"Número de artículo":405128,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA HOJA MANJAR JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":39000,"Precio promedio":18.8,"Valorizado":733200},{"Número de artículo":405377,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA MANJAR LUCUMA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":19.34,"Valorizado":96700},{"Número de artículo":393423,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA PANQUEQUE CHOCOLATE GUINDA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":21.53,"Valorizado":107650},{"Número de artículo":405554,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA SABOR MANJAR NUEZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":13000,"Precio promedio":26,"Valorizado":338000},{"Número de artículo":405376,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA SACHER","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1000,"Precio promedio":21.57,"Valorizado":21570},{"Número de artículo":393425,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA SELVA NEGRA VEGANA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":19.34,"Valorizado":58020},{"Número de artículo":405614,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA TENTACIÓN DE CHOCOLATE JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":20.3,"Valorizado":101500},{"Número de artículo":107266,"Descripción del artículo":"ETIQUETA CIRCULAR OPCIÓN VEGANA CRISME","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":13.65,"Valorizado":40950},{"Número de artículo":405111,"Descripción del artículo":"ETIQUETA CIRCULAR TORTA AMOR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":14.23,"Valorizado":71150},{"Número de artículo":404736,"Descripción del artículo":"ETIQUETA CIRCULAR 9,8cm IMPR. PIE  5 COL +UV","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":15000,"Precio promedio":16.16,"Valorizado":242400},{"Número de artículo":107228,"Descripción del artículo":"ETIQUETA CIRCULAR 90 IMPRESA TORTA MERENGUE LÚCUMA ESPECIAL JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":19.34,"Valorizado":77360},{"Número de artículo":404738,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm IMPR. TORTA SELVA NEGRA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":11000,"Precio promedio":20.56,"Valorizado":226160},{"Número de artículo":404744,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm IMPR. TORTA TRS LECHES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":14.15,"Valorizado":42450},{"Número de artículo":405378,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm TORTA GUINDA CHOCOLATE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":9000,"Precio promedio":22.7,"Valorizado":204300},{"Número de artículo":405721,"Descripción del artículo":"ETIQUETA COLOR CREMA 245X40 OPP","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20000,"Precio promedio":19.08,"Valorizado":381600},{"Número de artículo":405198,"Descripción del artículo":"ETIQUETA CONSUMO IMPRESO COLOR CAFÉ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":30000,"Precio promedio":9.87,"Valorizado":296100},{"Número de artículo":404739,"Descripción del artículo":"ETIQUETA CIRCULAR 9cm IMPR. TORTA CREMA MANJAR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":12000,"Precio promedio":22.69,"Valorizado":272280},{"Número de artículo":405108,"Descripción del artículo":"ETIQUETA TORTA  MOCACCINO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":9000,"Precio promedio":22.7,"Valorizado":204300},{"Número de artículo":405643,"Descripción del artículo":"ETIQUETA TORTA MERENGUE LEMON PIE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":22.7,"Valorizado":90800},{"Número de artículo":405036,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. PANQUEQUE NARANJA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":15000,"Precio promedio":19.34,"Valorizado":290100},{"Número de artículo":405131,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA 4 LECHES JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":14.15,"Valorizado":56600},{"Número de artículo":405124,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA BEATRIZ JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":14.15,"Valorizado":70750},{"Número de artículo":405126,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA BOM BOM","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":8000,"Precio promedio":21.07,"Valorizado":168560},{"Número de artículo":405034,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA HOJA MANJAR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20000,"Precio promedio":14.4,"Valorizado":288000},{"Número de artículo":405310,"Descripción del artículo":"ETIQUETA OPP TRANSPARENTE 22X32 CRISME","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":80000,"Precio promedio":8,"Valorizado":640000},{"Número de artículo":405122,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA LUCUMA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":21.3,"Valorizado":127800},{"Número de artículo":405119,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA PIÑA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":14.57,"Valorizado":87420},{"Número de artículo":405130,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA TRUFFA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":12000,"Precio promedio":22.69,"Valorizado":272280},{"Número de artículo":405123,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA VIENA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":14.46,"Valorizado":28920},{"Número de artículo":405031,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA VIENA SISA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":15.49,"Valorizado":46470},{"Número de artículo":405121,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR.TORTA TRES LECHES JUMB0","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5000,"Precio promedio":14.57,"Valorizado":72850},{"Número de artículo":107415,"Descripción del artículo":"FILLING DE FRAMBUESA MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":288,"Precio promedio":5720,"Valorizado":1647360},{"Número de artículo":107319,"Descripción del artículo":"FILLING DE GUINDA BALDE 4,5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":882.5,"Precio promedio":4677.97,"Valorizado":4128308.525},{"Número de artículo":405644,"Descripción del artículo":"ETIQUETA TORTA MERENGUE COOKIES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":22.7,"Valorizado":90800},{"Número de artículo":405089,"Descripción del artículo":"ETIQUETA TORTA MERENGUE FRAMBUESA CONGELADA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6000,"Precio promedio":19.9,"Valorizado":119400},{"Número de artículo":405090,"Descripción del artículo":"ETIQUETA TORTA MERENGUE LUCUMA CONGELADA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":7000,"Precio promedio":20.3,"Valorizado":142100},{"Número de artículo":402111,"Descripción del artículo":"FILM TRANSPARENTE  685 MM (23CM) BATTISTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":285,"Precio promedio":3251.09,"Valorizado":926560.65},{"Número de artículo":405120,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm  TORTA SELVA NEGRA JUMBO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":22.7,"Valorizado":90800},{"Número de artículo":402132,"Descripción del artículo":"FRAMBUESA CONGELADA ALTA FRUTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":12.5,"Precio promedio":6749.84,"Valorizado":84373},{"Número de artículo":405784,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA DURAZNO MANJAR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4000,"Precio promedio":22.7,"Valorizado":90800},{"Número de artículo":405506,"Descripción del artículo":"GALLETA OREO REGULAR ALCA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":135.592,"Precio promedio":5246.9,"Valorizado":711437.6648},{"Número de artículo":107133,"Descripción del artículo":"GANACHE PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":844,"Precio promedio":4230,"Valorizado":3570120},{"Número de artículo":107160,"Descripción del artículo":"GELATINA FRAMBUESA ALTO LA CRUZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":121,"Precio promedio":5350.01,"Valorizado":647351.21},{"Número de artículo":107159,"Descripción del artículo":"GELATINA S/SABOR ALTO LA CRUZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":250,"Precio promedio":9800.01,"Valorizado":2450002.5},{"Número de artículo":405783,"Descripción del artículo":"ETIQUETAS CIRCULAR 9cm IMPR. TORTA IRLANDESA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":22.7,"Valorizado":45400},{"Número de artículo":405750,"Descripción del artículo":"GANACHE BLANCO MANAR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":764,"Precio promedio":5769.25,"Valorizado":4407707},{"Número de artículo":300004,"Descripción del artículo":"GRANA BLANCA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":82.48,"Precio promedio":1.02,"Valorizado":84.1296},{"Número de artículo":300003,"Descripción del artículo":"GRANA CHOCOLATE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":111.9,"Precio promedio":1.03,"Valorizado":115.257},{"Número de artículo":405863,"Descripción del artículo":"GRANA SECA PURPLE VELVET","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":30.7,"Precio promedio":0.98,"Valorizado":30.086},{"Número de artículo":405701,"Descripción del artículo":"GRANA SECA RED VELVET","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":83.14,"Precio promedio":1.17,"Valorizado":97.2738},{"Número de artículo":107184,"Descripción del artículo":"GRANILLO DE CHOCOLATE COLLICO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":595,"Precio promedio":2869.88,"Valorizado":1707578.6},{"Número de artículo":107306,"Descripción del artículo":"FRAMBUESA CONGELADA FRUTOS DEL MAIPO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":870,"Precio promedio":6500,"Valorizado":5655000},{"Número de artículo":107330,"Descripción del artículo":"HARINA NUEZ TRES ERRE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":45,"Precio promedio":2424.2,"Valorizado":109089},{"Número de artículo":393321,"Descripción del artículo":"HOJA SEPARADORA TORTA MEDIANA DIAMETRO 210 MMS.","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":7200,"Precio promedio":155,"Valorizado":1116000},{"Número de artículo":362105,"Descripción del artículo":"HOJARASCA 19 CMS. PAVESI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":201528,"Precio promedio":190.37,"Valorizado":38364885.36},{"Número de artículo":405691,"Descripción del artículo":"GRANA SECA BIZCOCHO AMAPOLA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4.65,"Precio promedio":5102.8,"Valorizado":23728.02},{"Número de artículo":405961,"Descripción del artículo":"GRANA SECA SIN AZUCAR (Next)","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2.07,"Precio promedio":0.97,"Valorizado":2.0079},{"Número de artículo":403368,"Descripción del artículo":"HOJA SENCILLA PROSERVAR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":4433,"Precio promedio":165,"Valorizado":731445},{"Número de artículo":393322,"Descripción del artículo":"HOJA SEPARADORA TARTALETA DIAMETRO 255 MMS.","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":35600,"Precio promedio":150.98,"Valorizado":5374888},{"Número de artículo":405789,"Descripción del artículo":"HOJA SEPARADORA TORTA DIAMETRO 230 MMS FULL CARTON","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":21000,"Precio promedio":165,"Valorizado":3465000},{"Número de artículo":393320,"Descripción del artículo":"HOJA SEPARADORA TORTA DIAMETRO 230 MMS.","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":52800,"Precio promedio":155,"Valorizado":8184000},{"Número de artículo":403268,"Descripción del artículo":"INSUMO DISCO PANQUEQUE CHOCOLATE 18 CM.","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":10008,"Precio promedio":180.09,"Valorizado":1802340.72},{"Número de artículo":405702,"Descripción del artículo":"INSUMO INTERPLANTA BIZCOCHO RED VELVET 19 CM","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":89,"Precio promedio":2047.75,"Valorizado":182249.75},{"Número de artículo":393419,"Descripción del artículo":"INSUMO SEMI ELABORADO BROWNIE VEGANO INTERPLANTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":450,"Precio promedio":1968.49,"Valorizado":885820.5},{"Número de artículo":393407,"Descripción del artículo":"INSUMO SEMI ELABORADO INTERPLANTA BIZCOCHO SIN AZUCAR","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":399,"Precio promedio":1237.15,"Valorizado":493622.85},{"Número de artículo":405861,"Descripción del artículo":"INSUMO SEMIELABORADO BIZCOCHO PURPLE VELVET 17 CM","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":486,"Precio promedio":974.74,"Valorizado":473723.64},{"Número de artículo":353002,"Descripción del artículo":"INSUMO SEMI-ELABORADO INTERPLANTA BIZCOCHO CHOCOLATE 19cm","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2340,"Precio promedio":896.06,"Valorizado":2096780.4},{"Número de artículo":353001,"Descripción del artículo":"INSUMO SEMI-ELABORADO INTERPLANTA BIZCOCHO VAINILLA 19cm","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6678,"Precio promedio":858.67,"Valorizado":5734198.26},{"Número de artículo":405813,"Descripción del artículo":"INSUMO SEMIELABORADO KANAFE TOSTADO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6,"Precio promedio":10039,"Valorizado":60234},{"Número de artículo":107259,"Descripción del artículo":"JARABE 3 LECHES SCHOLLE 10LT DIWATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1300,"Precio promedio":2256,"Valorizado":2932800},{"Número de artículo":107260,"Descripción del artículo":"JARABE DE REMOJO OCTOBINS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":7800,"Precio promedio":727.03,"Valorizado":5670834},{"Número de artículo":107278,"Descripción del artículo":"JARABE DE REMOJO RON-NJA 40 BIDÓN 5 Lt","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1285,"Precio promedio":757,"Valorizado":972745},{"Número de artículo":405320,"Descripción del artículo":"JUGO DE LIMÓN CONGELADO WATT","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":42,"Precio promedio":2780,"Valorizado":116760},{"Número de artículo":107355,"Descripción del artículo":"JUGO DE LIMÓN ALTA FRUTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":504,"Precio promedio":2600,"Valorizado":1310400},{"Número de artículo":405888,"Descripción del artículo":"LÁMINAS PET TRANSPARENTE 300 MICRO 60X7 CMS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3248,"Precio promedio":458,"Valorizado":1487584},{"Número de artículo":107215,"Descripción del artículo":"LECHE CONDENSADA NESTLE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":558,"Precio promedio":3007.5,"Valorizado":1678185},{"Número de artículo":107333,"Descripción del artículo":"LECHE CONDENSADA UNTABLE NESTLE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":41.46,"Precio promedio":4420.86,"Valorizado":183288.8556},{"Número de artículo":405539,"Descripción del artículo":"LECHE CONDENSADA WATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":235,"Precio promedio":3126.95,"Valorizado":734833.25},{"Número de artículo":107109,"Descripción del artículo":"MANJAR ARTESANAL DIWATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5745,"Precio promedio":2393,"Valorizado":13747785},{"Número de artículo":107324,"Descripción del artículo":"MARRASQUINO FRUCOL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":925.4,"Precio promedio":5177.65,"Valorizado":4791397.31},{"Número de artículo":405420,"Descripción del artículo":"MEDIO DISCO CARTON BLANCO 19,5 JUMBO ARRIAZA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1200,"Precio promedio":14.83,"Valorizado":17796},{"Número de artículo":107158,"Descripción del artículo":"MER. MEL PIÑA BALDE 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1135,"Precio promedio":3560,"Valorizado":4040600},{"Número de artículo":107112,"Descripción del artículo":"MERENGUE PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":960,"Precio promedio":2713,"Valorizado":2604480},{"Número de artículo":107211,"Descripción del artículo":"MERENGUITOS PAVESI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":87.5,"Precio promedio":13316.59,"Valorizado":1165201.625},{"Número de artículo":170173,"Descripción del artículo":"MERM. EBEL GRANDES CONSUMIDORES FRUTILLA BALDE 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1395,"Precio promedio":2136.99,"Valorizado":2981101.05},{"Número de artículo":107157,"Descripción del artículo":"MERM. EBEL GUINDA (ET. VERDE) BL 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":825,"Precio promedio":2204,"Valorizado":1818300},{"Número de artículo":107129,"Descripción del artículo":"MERM. MEL FRAMBUESA QUINTA BALDE 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2980,"Precio promedio":4757.56,"Valorizado":14177528.8},{"Número de artículo":107113,"Descripción del artículo":"MERM. MEL GUINDA ÁCIDA QUINTA BALDE 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1235,"Precio promedio":3458.95,"Valorizado":4271803.25},{"Número de artículo":405858,"Descripción del artículo":"MERMELADA DE ARÁNDANO MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":720,"Precio promedio":4585,"Valorizado":3301200},{"Número de artículo":107193,"Descripción del artículo":"MERMELADA DE FRAMBUESA EBEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1605,"Precio promedio":4150,"Valorizado":6660750},{"Número de artículo":405700,"Descripción del artículo":"MARGARINA MULTIPROPÓSITO HORNEO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1100,"Precio promedio":1607,"Valorizado":1767700},{"Número de artículo":405408,"Descripción del artículo":"MEDIA HOJARASCA OBERENA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3816,"Precio promedio":117,"Valorizado":446472},{"Número de artículo":107172,"Descripción del artículo":"MERM. MEL DURAZNO ENT. BALDE 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1400,"Precio promedio":2119,"Valorizado":2966600},{"Número de artículo":405723,"Descripción del artículo":"NECTAR SABOR NARANJA WATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":225,"Precio promedio":784.31,"Valorizado":176469.75},{"Número de artículo":405838,"Descripción del artículo":"NECTAR SABOR NARANJA WATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":10.5,"Precio promedio":715.33,"Valorizado":7510.965},{"Número de artículo":107280,"Descripción del artículo":"NUEVO BRILLO PARA CONGELADO PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":859.5,"Precio promedio":2750,"Valorizado":2363625},{"Número de artículo":405815,"Descripción del artículo":"NUEZ CUARTILLO CAMPOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":85,"Precio promedio":6990,"Valorizado":594150},{"Número de artículo":405507,"Descripción del artículo":"OREO MEDIUM CRUMBS (TROZOS) ALCA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":568,"Precio promedio":5628.96,"Valorizado":3197249.28},{"Número de artículo":393399,"Descripción del artículo":"PALITOS DE CHOCOLATE PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":90.24,"Precio promedio":56864.73,"Valorizado":5131473.2352},{"Número de artículo":405979,"Descripción del artículo":"PAPEL MULTIBAKE 40X60 CM MOLDERIL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1000,"Precio promedio":62,"Valorizado":62000},{"Número de artículo":107123,"Descripción del artículo":"PIÑA EN CUBOS ALTO LA CRUZ","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":27.6,"Precio promedio":3370.25,"Valorizado":93018.9},{"Número de artículo":107348,"Descripción del artículo":"PIÑA EN RODAJA LAS PERDICES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2191.12,"Precio promedio":2826,"Valorizado":6192105.12},{"Número de artículo":405607,"Descripción del artículo":"PISTACHO S/CASCARA TRES ERRES","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":36,"Precio promedio":32000.14,"Valorizado":1152005.04},{"Número de artículo":405530,"Descripción del artículo":"PISTACHO TROZO TOSTADO SIN SAL GRUPO CAMPOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":42,"Precio promedio":39990,"Valorizado":1679580},{"Número de artículo":405793,"Descripción del artículo":"PLANCHA DE CARTON 1X1,20 FULL CARTON","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":2000,"Precio promedio":640,"Valorizado":1280000},{"Número de artículo":405842,"Descripción del artículo":"PLACA 60MM FELIZ CUMPLEAÑOS ZUKKER","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":720,"Precio promedio":645,"Valorizado":464400},{"Número de artículo":353003,"Descripción del artículo":"Porción vainilla  Semi-Elab UND","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":11,"Precio promedio":6264.55,"Valorizado":68910.05},{"Número de artículo":107095,"Descripción del artículo":"PURE DE LUCUMA (ET. VERDE) BALDE 4,5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1948.5,"Precio promedio":4670,"Valorizado":9099495},{"Número de artículo":405436,"Descripción del artículo":"PURE DE MANZANA BALDE 4,5 Kg MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":694.5,"Precio promedio":2496.97,"Valorizado":1734145.665},{"Número de artículo":405133,"Descripción del artículo":"RALLADO NEGRO 3mm ZUKKER","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":552,"Precio promedio":5887,"Valorizado":3249624},{"Número de artículo":405857,"Descripción del artículo":"RELLENO DE FRAMBUESA EBEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":445.5,"Precio promedio":4807,"Valorizado":2141518.5},{"Número de artículo":107263,"Descripción del artículo":"RELLENO SABOR VAINILLA PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":837.5,"Precio promedio":1391,"Valorizado":1164962.5},{"Número de artículo":107262,"Descripción del artículo":"REMOJO 3 LECHES RICHI","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1038,"Precio promedio":1987,"Valorizado":2062506},{"Número de artículo":170180,"Descripción del artículo":"REMOJO DULCERÍO 10 LITROS PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1680,"Precio promedio":1930,"Valorizado":3242400},{"Número de artículo":405950,"Descripción del artículo":"REMOJO S/A PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":263,"Precio promedio":1760,"Valorizado":462880},{"Número de artículo":405890,"Descripción del artículo":"ROLLO DE LAMINA PEAD AZUL PREPICADA DE 20 X 40 X 0,03 X 10 KG","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":185,"Precio promedio":2850,"Valorizado":527250},{"Número de artículo":107277,"Descripción del artículo":"PULPA MARACUYÁ CON PEPAS ALTA FRUTA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":135,"Precio promedio":4251.88,"Valorizado":574003.8},{"Número de artículo":107148,"Descripción del artículo":"SABOR AROMA LUCUMA FRANCIAAROMA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":140,"Precio promedio":20899.99,"Valorizado":2925998.6},{"Número de artículo":405556,"Descripción del artículo":"RELLENO CHOCOLATE CREAM BAKELS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":630,"Precio promedio":3300,"Valorizado":2079000},{"Número de artículo":405933,"Descripción del artículo":"SALSA DE ARÁNDANO ZERO MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":614.2,"Precio promedio":5920,"Valorizado":3636064},{"Número de artículo":107246,"Descripción del artículo":"SALSA DE FRAMBUESA MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":435,"Precio promedio":4779,"Valorizado":2078865},{"Número de artículo":107275,"Descripción del artículo":"SALSA DE GUINDA BALDE 5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":895,"Precio promedio":5801,"Valorizado":5191895},{"Número de artículo":405932,"Descripción del artículo":"SALSA DE GUINDA ZERO MEL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":468,"Precio promedio":5920,"Valorizado":2770560},{"Número de artículo":107204,"Descripción del artículo":"RELLENO PIE MARACUYÁ BALDE 4,5 Kg","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":22.5,"Precio promedio":3469.73,"Valorizado":78068.925},{"Número de artículo":405651,"Descripción del artículo":"SEMILLA DE AMAPOLA CAMPOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":95,"Precio promedio":8950.33,"Valorizado":850281.35},{"Número de artículo":401015,"Descripción del artículo":"STRECH FILM AMARILLO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":100,"Precio promedio":3959.12,"Valorizado":395912},{"Número de artículo":401010,"Descripción del artículo":"STRECH FILM BLANCO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20,"Precio promedio":3960,"Valorizado":79200},{"Número de artículo":405949,"Descripción del artículo":"SEMI CIRCULO CARTON BLANCO 19 X 9,5 CM PRAGGA","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":3000,"Precio promedio":35,"Valorizado":105000},{"Número de artículo":401011,"Descripción del artículo":"STRECH FILM NEGRO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":38,"Precio promedio":3954.08,"Valorizado":150255.04},{"Número de artículo":401019,"Descripción del artículo":"STRECH FILM ROJO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":30,"Precio promedio":3960,"Valorizado":118800},{"Número de artículo":401012,"Descripción del artículo":"STRECH FILM VERDE","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":30,"Precio promedio":3960,"Valorizado":118800},{"Número de artículo":401013,"Descripción del artículo":"STRECH FILM AZUL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":15,"Precio promedio":3960,"Valorizado":59400},{"Número de artículo":393040,"Descripción del artículo":"SUB DISCO HOJA 15 PP","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":175,"Precio promedio":184.02,"Valorizado":32203.5},{"Número de artículo":393427,"Descripción del artículo":"TARTALETA FAMILIAR RECETA TRADICIONAL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1085,"Precio promedio":531.12,"Valorizado":576265.2},{"Número de artículo":393349,"Descripción del artículo":"Tartaleta mediana semi-elab","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":600,"Precio promedio":402.69,"Valorizado":241614},{"Número de artículo":405371,"Descripción del artículo":"TRIANGULO BLANCO #45 MARMOLEADO NEGRO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":5600,"Precio promedio":45,"Valorizado":252000},{"Número de artículo":405134,"Descripción del artículo":"TRIANGULO NEGRO 45mm ZUKKER","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20000,"Precio promedio":36,"Valorizado":720000},{"Número de artículo":405683,"Descripción del artículo":"TRIANGULO VERDE #85 MARMOLEADO AMARILLO","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":6384,"Precio promedio":138,"Valorizado":880992},{"Número de artículo":107102,"Descripción del artículo":"TRUFA CHOCOLATE PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1300,"Precio promedio":3120,"Valorizado":4056000},{"Número de artículo":405533,"Descripción del artículo":"ULTRA RICH CLASICA UHT","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":786,"Precio promedio":2266,"Valorizado":1781076},{"Número de artículo":107164,"Descripción del artículo":"YOGURT FRUTILLA DIWATTS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":443,"Precio promedio":1129,"Valorizado":500147},{"Número de artículo":405951,"Descripción del artículo":"ZANAHORIA BABY 454 GR PUNTO AZUL","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":82.782,"Precio promedio":8810.59,"Valorizado":729358.2614},{"Número de artículo":405697,"Descripción del artículo":"TRIANGULO CHOCOLATE PURATOS","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":1.06,"Precio promedio":63108.49,"Valorizado":66894.9994},{"Número de artículo":405590,"Descripción del artículo":"VASOS CONO PAPEL FOOD PACK","Código de almacén":"EN_MATPR","Nombre de almacén":"E1-BMP Enea","En stock":20000,"Precio promedio":12.2,"Valorizado":244000}];
+const EMBED_TS = "2026-12-31T00:15:33.771Z";
+let RAW_ROWS = EMBEDDED;
+
+let DATA = [];
+let filtered = [];
+let sortKey = 'val';
+let sortDir = -1;
+let page = 1;
+const PER_PAGE = 20;
+let maxVal = 0;
+let chartTop10, chartCat, chartStockCat;
+
+function fmt(n){ return Math.round(n).toLocaleString('es-CL') }
+function fmtM(n){ return '$' + (n/1e6).toFixed(1) + ' M' }
+function fmtCLP(n){ return '$' + Math.round(n).toLocaleString('es-CL') }
+
+function normKeys(rows){return (rows||[]).map(function(r){var o={};for(var k in r){o[String(k).trim()]=r[k];}return o;});}
+function parseRows(rows){
+  rows = normKeys(rows);
+  return rows.map(r=>({
+    art: r['Número de artículo']||r['Numero de articulo']||'',
+    desc: r['Descripción del artículo']||r['Descripcion del articulo']||'',
+    almacen: r['Nombre de almacén']||r['Nombre de almacen']||'',
+    stock: parseFloat(r['En stock'])||0,
+    precio: parseFloat(r['Precio promedio'])||0,
+    val: parseFloat(r['Valorizado'])||0,
+  }));
+}
+
+function kpis(){
+  const tot = DATA.reduce((a,r)=>a+r.val,0);
+  const totStock = DATA.reduce((a,r)=>a+r.stock,0);
+  document.getElementById('kv-val').textContent = fmtCLP(tot);
+  document.getElementById('kv-items').textContent = DATA.length.toLocaleString('es-CL');
+  document.getElementById('kv-stock').textContent = fmt(totStock) + ' unid/kg';
+}
+
+function cat8(key){
+  const map={};
+  DATA.forEach(r=>{
+    const c = r.desc.split(' ')[0]||'OTRO'; let cat=c.toUpperCase().replace(/\./g,''); if(cat.startsWith('ETIQ')) cat='ETIQUETA';
+    map[cat]=(map[cat]||0)+r[key];
+  });
+  return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);
+}
+
+function top10(){
+  return [...DATA].sort((a,b)=>b.val-a.val).slice(0,10);
+}
+
+const CHART_COLORS = [
+  'rgba(37,99,235,0.85)','rgba(96,165,250,0.85)','rgba(16,185,129,0.8)',
+  'rgba(245,158,11,0.8)','rgba(139,92,246,0.8)','rgba(236,72,153,0.8)',
+  'rgba(20,184,166,0.8)','rgba(251,146,60,0.8)'
+];
+
+
+// Plugin: etiquetas de valor siempre visibles en los graficos
+const valueLabels = {
+  id: 'valueLabels',
+  afterDatasetsDraw(chart) {
+    const {ctx} = chart;
+    const type = chart.config.type;
+    const horizontal = chart.config.options.indexAxis === 'y';
+    chart.data.datasets.forEach((ds, di) => {
+      const meta = chart.getDatasetMeta(di);
+      if (meta.hidden) return;
+      meta.data.forEach((el, i) => {
+        const v = ds.data[i];
+        if (v == null) return;
+        const fmtFn = (chart.config._config && chart.config._config._vlFormat) || chart.config._vlFormat;
+        const label = fmtFn ? fmtFn(v) : String(v);
+        ctx.save();
+        ctx.font = '600 9px Inter, sans-serif';
+        if (type === 'doughnut' || type === 'pie') {
+          const p = el.tooltipPosition();
+          const total = ds.data.reduce((a,b)=>a+(+b||0),0) || 1;
+          const pct = (v/total*100).toFixed(1) + '%';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#0a0e17';
+          ctx.fillText(pct, p.x, p.y);
+        } else if (horizontal) {
+          const x = el.x, y = el.y;
+          ctx.textBaseline = 'middle';
+          const area = chart.chartArea;
+          ctx.textAlign = 'left';
+          let tx = x + 4;
+          if (tx + ctx.measureText(label).width > area.right) { ctx.textAlign = 'right'; tx = x - 4; ctx.fillStyle = '#0a0e17'; }
+          else ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(label, tx, y);
+        } else {
+          ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          const area = chart.chartArea;
+          let ty = el.y - 3;
+          if (ty - 10 < area.top) { ty = el.y + 12; ctx.fillStyle = '#0a0e17'; ctx.textBaseline = 'top'; }
+          else ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(label, el.x, ty);
+        }
+        ctx.restore();
+      });
+    });
+  }
+};
+
+function buildCharts(){
+  const t10 = top10();
+  const catV = cat8('val');
+  const catS = cat8('stock');
+
+  // Chart top 10
+  if(chartTop10) chartTop10.destroy();
+  chartTop10 = new Chart(document.getElementById('chartTop10'),{plugins:[valueLabels],_vlFormat:fmtCLP,
+    type:'bar',
+    data:{
+      labels: t10.map(r=>r.desc.length>30?r.desc.slice(0,28)+'…':r.desc),
+      datasets:[{
+        label:'Valorizado CLP',
+        data: t10.map(r=>r.val),
+        backgroundColor: CHART_COLORS,
+        borderRadius:5,borderSkipped:false,
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#94a3b8',font:{size:9},boxWidth:10}},tooltip:{callbacks:{label:ctx=>' '+fmtCLP(ctx.raw)}}},
+      scales:{
+        x:{ticks:{color:'#64748b',font:{size:9},callback:v=>fmtCLP(v)},grid:{color:'rgba(30,45,69,0.5)'},border:{display:false}},
+        y:{ticks:{color:'#94a3b8',font:{size:9}},grid:{display:false},border:{display:false}}
+      }
+    }
+  });
+
+  // Pie cat
+  if(chartCat) chartCat.destroy();
+  chartCat = new Chart(document.getElementById('chartCat'),{plugins:[valueLabels],_vlFormat:fmtCLP,
+    type:'doughnut',
+    data:{
+      labels: catV.map(c=>c[0]),
+      datasets:[{data:catV.map(c=>c[1]),backgroundColor:CHART_COLORS,borderWidth:1,borderColor:'#111827',hoverOffset:6}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{position:'right',labels:{color:'#94a3b8',font:{size:9},boxWidth:10,padding:8}},
+        tooltip:{callbacks:{label:ctx=>' '+fmtCLP(ctx.raw)}}
+      },
+      cutout:'62%'
+    }
+  });
+
+  // Stock cat
+  if(chartStockCat) chartStockCat.destroy();
+  chartStockCat = new Chart(document.getElementById('chartStockCat'),{plugins:[valueLabels],_vlFormat:function(v){return fmt(v)+' u';},
+    type:'bar',
+    data:{
+      labels: catS.map(c=>c[0]),
+      datasets:[{
+        label:'Unidades en stock',
+        data: catS.map(c=>c[1]),
+        backgroundColor: CHART_COLORS,
+        borderRadius:5,borderSkipped:false,
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#94a3b8',font:{size:9},boxWidth:10}},tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.raw)+' u'}}},
+      scales:{
+        x:{ticks:{color:'#64748b',font:{size:10}},grid:{display:false},border:{display:false}},
+        y:{ticks:{color:'#64748b',font:{size:9},callback:v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1000?(v/1000).toFixed(0)+'K':v},grid:{color:'rgba(30,45,69,0.5)'},border:{display:false}}
+      }
+    }
+  });
+}
+
+function renderTable(){
+  maxVal = Math.max(...filtered.map(r=>r.val),1);
+  const start=(page-1)*PER_PAGE, end=start+PER_PAGE;
+  const slice=filtered.slice(start,end);
+  const tb=document.getElementById('tbody');
+  tb.innerHTML=slice.map(r=>`
+    <tr>
+      <td class="td-art">${r.art}</td>
+      <td class="td-desc">${r.desc}</td>
+      <td class="td-num">${fmt(r.stock)}</td>
+      <td class="td-num">${fmtCLP(r.precio)}</td>
+      <td class="td-val">${fmtCLP(r.val)}<span class="val-bar-wrap"><span class="val-bar-fill" style="width:${(r.val/maxVal*100).toFixed(1)}%"></span></span></td>
+    </tr>`).join('');
+
+  const total=filtered.length, pages=Math.ceil(total/PER_PAGE);
+  document.getElementById('pag-info').textContent=`Mostrando ${start+1}–${Math.min(end,total)} de ${fmt(total)} ítems`;
+  const pb=document.getElementById('pag-btns');
+  pb.innerHTML='';
+  const addBtn=(lbl,pg,active,disabled)=>{
+    const b=document.createElement('button');
+    b.className='pag-btn'+(active?' active':'');
+    b.textContent=lbl;b.disabled=disabled||false;
+    b.onclick=()=>{page=pg;renderTable()};
+    pb.appendChild(b);
+  };
+  addBtn('‹',page-1,false,page===1);
+  const w=2;
+  for(let p=1;p<=pages;p++){
+    if(p===1||p===pages||Math.abs(p-page)<=w) addBtn(p,p,p===page);
+    else if(Math.abs(p-page)===w+1){const s=document.createElement('span');s.textContent='…';s.style.cssText='color:#475569;padding:0 .3rem';pb.appendChild(s);}
+  }
+  addBtn('›',page+1,false,page===pages);
+}
+
+function applyFilter(){
+  const q=document.getElementById('search').value.toLowerCase();
+  filtered=DATA.filter(r=>r.desc.toLowerCase().includes(q)||String(r.art).includes(q));
+  doSort();
+}
+
+function doSort(){
+  filtered.sort((a,b)=>sortDir*(a[sortKey]>b[sortKey]?1:a[sortKey]<b[sortKey]?-1:0));
+  page=1;renderTable();
+}
+
+function sortTable(k){
+  if(sortKey===k) sortDir*=-1; else{sortKey=k;sortDir=-1;}
+  doSort();
+}
+
+document.getElementById('search').addEventListener('input',applyFilter);
+
+function init(rows){
+  DATA=parseRows(rows);
+  filtered=[...DATA];
+  kpis();
+  doSort();
+  buildCharts();
+}
+
+// Usa localStorage SOLO si es más reciente que los datos embebidos en el archivo
+function loadData(){
+  try{
+    const stored=localStorage.getItem('quinta_data_ENEA');
+    const ts=localStorage.getItem('quinta_ts_ENEA')||'';
+    if(stored && ts && ts>EMBED_TS){
+      const rows=JSON.parse(stored);
+      if(rows&&rows.length>0){
+        RAW_ROWS=rows;
+        const summary=JSON.parse(localStorage.getItem('quinta_stock_summary')||'{}');
+        document.getElementById('last-update').textContent=(summary.fecha||'Datos actualizados')+' · solo en este navegador — usa 💾 y sube a GitHub';
+        init(rows); return;
+      }
+    }
+  }catch(e){}
+  RAW_ROWS=EMBEDDED;
+  document.getElementById('last-update').textContent='Datos publicados: '+new Date(EMBED_TS).toLocaleString('es-CL');
+  init(EMBEDDED);
+}
+
+// Excel upload
+document.getElementById('fi').addEventListener('change',function(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'array'});
+      let found=null;
+      wb.SheetNames.forEach(name=>{
+        if(name.trim().toUpperCase()==='ENEA') found=name;
+      });
+      if(!found){alert('No se encontró la hoja ENEA en el archivo.');return;}
+      const rows=normKeys(XLSX.utils.sheet_to_json(wb.Sheets[found]));
+      RAW_ROWS=rows;
+      localStorage.setItem('quinta_data_ENEA',JSON.stringify(rows));
+      localStorage.setItem('quinta_ts_ENEA',new Date().toISOString());
+      const fecha=new Date().toLocaleString('es-CL');
+      // Update summary
+      const sum=JSON.parse(localStorage.getItem('quinta_stock_summary')||'{}');
+      sum.ENEA={items:rows.length,val:rows.reduce((a,r)=>a+(parseFloat(r['Valorizado'])||0),0),stock:rows.reduce((a,r)=>a+(parseFloat(r['En stock'])||0),0)};
+      sum.fecha=fecha;
+      localStorage.setItem('quinta_stock_summary',JSON.stringify(sum));
+      document.getElementById('last-update').textContent=fecha;
+      init(rows);
+      alert('✅ Datos ENEA actualizados: '+fecha+'\n\n⚠️ IMPORTANTE: esto solo actualiza TU navegador. Para que el equipo vea los datos nuevos, presiona 💾 Descargar actualizado y sube enea.html a GitHub.');
+      e.target.value='';
+    }catch(err){alert('❌ Error: '+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+// ---- Descargar HTML actualizado (con datos embebidos) para subir a GitHub ----
+async function descargarActualizado(){
+  try{
+    const nombre='enea.html';
+    const resp=await fetch(nombre,{cache:'no-store'});
+    if(!resp.ok) throw new Error('HTTP '+resp.status);
+    let html=await resp.text();
+    const nowISO=new Date().toISOString();
+    const nowTxt=new Date().toLocaleString('es-CL');
+    const reEmb=new RegExp('const EMBEDDED\\s*=\\s*\\[[\\s\\S]*?\\];');
+    const reTs=new RegExp('const EMBED_TS\\s*=\\s*"[^"]*";');
+    html=html.replace(reEmb,function(){return 'const EMBEDDED = '+JSON.stringify(RAW_ROWS)+';';});
+    html=html.replace(reTs,function(){return 'const EMBED_TS = "'+nowISO+'";';});
+    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=nombre;
+    document.body.appendChild(a);a.click();a.remove();
+    alert('\u2705 Se descarg\u00f3 '+nombre+' con los datos actuales ('+nowTxt+').\n\nSube este archivo a GitHub (reemplazando el existente) para que todo el equipo vea los datos nuevos.');
+  }catch(err){
+    alert('\u274c No se pudo generar el archivo: '+err.message+'\n\nEste bot\u00f3n funciona cuando el dashboard est\u00e1 abierto desde GitHub Pages (https://...). Si lo abriste como archivo local (file://), usa la versi\u00f3n publicada.');
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>
